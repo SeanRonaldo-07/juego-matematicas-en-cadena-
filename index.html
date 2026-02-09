@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Juego Matemático en Cadena con Tiempo</title>
+    <style>
+        :root { --primary: #3f51b5; --accent: #ffc107; --bg: #f0f4f8; --card: white; --text: #333; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; overflow: hidden; transition: background 0.5s ease; }
+        
+        #main-card { background: var(--card); width: 92%; max-width: 480px; border-radius: 25px; box-shadow: 0 15px 50px rgba(0,0,0,0.15); overflow: hidden; color: var(--text); }
+        .app-header { background: var(--primary); color: white; padding: 15px; text-align: center; font-weight: bold; font-size: 1rem; }
+        .screen { display: none; padding: 25px; }
+        .active { display: block; }
+
+        input { background: rgba(0,0,0,0.04); color: var(--text); width: 100%; padding: 15px; margin: 10px 0; border: 3px solid rgba(0,0,0,0.1); border-radius: 15px; font-size: 2rem; box-sizing: border-box; text-align: center; outline: none; }
+        .btn { background: var(--primary); color: white; border: none; width: 100%; padding: 18px; border-radius: 15px; font-weight: bold; cursor: pointer; font-size: 1.1rem; }
+
+        .stats { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 10px; color: var(--primary); font-size: 1.1rem; }
+        #op-text { font-size: clamp(3rem, 15vw, 5rem); font-weight: 900; text-align: center; margin: 20px 0; color: #222; }
+        
+        /* Ranking con Fecha */
+        .rank-box { margin-top: 20px; background: #f9f9f9; border-radius: 15px; padding: 15px; border: 1px solid #eee; }
+        .scroll-area { max-height: 180px; overflow-y: auto; margin-top: 10px; }
+        .scroll-area::-webkit-scrollbar { width: 4px; }
+        .scroll-area::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+
+        .rank-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        .rank-table th { text-align: left; padding-bottom: 8px; color: #888; border-bottom: 1px solid #eee; }
+        .rank-table td { padding: 10px 4px; border-bottom: 1px solid #eee; }
+        
+        #diploma { text-align: center; border: 6px double var(--primary); padding: 20px; border-radius: 15px; background: #fff; }
+        .dip-name { font-size: 2rem; font-weight: bold; color: var(--primary); margin: 10px 0; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<div id="main-card">
+    <div class="app-header">JUEGO MATEMÁTICO EN CADENA CON TIEMPO</div>
+
+    <div id="screen-login" class="screen active">
+        <input type="text" id="username" placeholder="Escribe tu Nombre">
+        <button class="btn" onclick="startGame()">¡A JUGAR! (2 MIN)</button>
+        
+        <div class="rank-box">
+            <div style="text-align:center; font-weight:bold; color: var(--primary); font-size: 0.9rem;">🏆 TABLA DE CAMPEONES</div>
+            <div class="scroll-area">
+                <table class="rank-table" id="rank-data">
+                    </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div class="stats">
+            <span id="p-name"></span>
+            <span>⭐ <span id="s-val">0</span></span>
+            <span>⏱️ <span id="t-val">120</span>s</span>
+        </div>
+        <div id="op-text">---</div>
+        <input type="number" id="ans-box" inputmode="numeric" placeholder="?" autocomplete="off">
+    </div>
+
+    <div id="screen-dip" class="screen">
+        <div id="diploma">
+            <div id="dip-medal" style="font-size:3rem; margin-bottom: 10px;">🎓</div>
+            <h3 style="margin:5px 0;">CERTIFICADO DE LOGRO</h3>
+            <p>Felicidades a:</p>
+            <div class="dip-name" id="d-name"></div>
+            <p id="d-rank-msg"></p>
+            <p>Puntaje Final: <b id="d-pts"></b> pts</p>
+        </div>
+        <button class="btn" style="margin-top:20px;" onclick="location.reload()">VOLVER AL INICIO</button>
+    </div>
+</div>
+
+<script>
+    let player = "", score = 0, time = 120, currentNum = 0, solution = 0, active = false, clock;
+    const bgColors = ["#f0f4f8", "#e8f5e9", "#fffde7", "#fff3e0", "#f3e5f5", "#e1f5fe"];
+
+    function updateVisuals() {
+        let lv = Math.floor(score / 10);
+        document.body.style.backgroundColor = bgColors[Math.min(lv, bgColors.length - 1)];
+    }
+
+    function startGame() {
+        player = document.getElementById('username').value.trim();
+        if(!player) return alert("¡Por favor, ingresa tu nombre!");
+        document.getElementById('p-name').innerText = player;
+        document.getElementById('screen-login').classList.remove('active');
+        document.getElementById('screen-game').classList.add('active');
+        score = 0; time = 120; active = true;
+        currentNum = Math.floor(Math.random() * 5) + 3; 
+        renderNext();
+        clock = setInterval(() => {
+            time -= 0.1;
+            document.getElementById('t-val').innerText = Math.ceil(time);
+            if(time <= 0) finish();
+        }, 100);
+    }
+
+    function renderNext() {
+        const ops = ['+', '-', '*', '/'];
+        const type = ops[Math.floor(Math.random() * 4)];
+        const el = document.getElementById('op-text');
+        let second;
+
+        if (type === '+') {
+            second = Math.floor(Math.random() * 10) + 2;
+            solution = currentNum + second;
+            el.innerText = `${currentNum} + ${second}`;
+        } else if (type === '-') {
+            second = Math.floor(Math.random() * (currentNum - 1)) + 1;
+            solution = currentNum - second;
+            el.innerText = `${currentNum} - ${second}`;
+        } else if (type === '*') {
+            second = currentNum > 10 ? 2 : 3;
+            solution = currentNum * second;
+            el.innerText = `${currentNum} × ${second}`;
+        } else { 
+            let div = Math.floor(Math.random() * 2) + 2; 
+            el.innerText = `${currentNum * div} ÷ ${div}`;
+            solution = currentNum; 
+        }
+        document.getElementById('ans-box').value = "";
+        document.getElementById('ans-box').focus();
+    }
+
+    document.getElementById('ans-box').addEventListener('input', (e) => {
+        if(parseInt(e.target.value) === solution) {
+            currentNum = solution;
+            score++;
+            document.getElementById('s-val').innerText = score;
+            updateVisuals();
+            renderNext();
+        }
+    });
+
+    function finish() {
+        clearInterval(clock); active = false;
+        const now = new Date();
+        const dateStr = now.getDate() + "/" + (now.getMonth() + 1);
+        
+        const data = JSON.parse(localStorage.getItem('mathChain_Timed_V11') || "[]");
+        data.push({ name: player, score: score, date: dateStr });
+        data.sort((a,b) => b.score - a.score);
+        localStorage.setItem('mathChain_Timed_V11', JSON.stringify(data.slice(0, 20)));
+
+        const myRank = data.findIndex(x => x.name === player && x.score === score) + 1;
+        document.getElementById('d-name').innerText = player;
+        document.getElementById('d-pts').innerText = score;
+        
+        if(myRank <= 3) {
+            document.getElementById('dip-medal').innerText = myRank === 1 ? "🥇" : myRank === 2 ? "🥈" : "🥉";
+            document.getElementById('d-rank-msg').innerText = "¡FELICIDADES! QUEDASTE EN EL TOP " + myRank;
+        } else {
+            document.getElementById('dip-medal').innerText = "🎓";
+            document.getElementById('d-rank-msg').innerText = "¡Excelente esfuerzo!";
+        }
+
+        document.getElementById('screen-game').classList.remove('active');
+        document.getElementById('screen-dip').classList.add('active');
+    }
+
+    function loadRank() {
+        const data = JSON.parse(localStorage.getItem('mathChain_Timed_V11') || "[]").sort((a,b) => b.score - a.score);
+        let h = "<tr><th>#</th><th>Jugador</th><th>Pts</th><th>Fecha</th></tr>";
+        for(let i=0; i < data.length; i++) {
+            let medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : (i + 1);
+            h += `<tr>
+                    <td style="font-weight:bold;">${medal}</td>
+                    <td>${data[i].name}</td>
+                    <td><b>${data[i].score}</b></td>
+                    <td style="color:#888;">${data[i].date}</td>
+                  </tr>`;
+        }
+        document.getElementById('rank-data').innerHTML = h || "<tr><td colspan='4'>Sin récords</td></tr>";
+    }
+
+    loadRank();
+</script>
+</body>
+</html>
